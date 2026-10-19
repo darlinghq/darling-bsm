@@ -43,6 +43,16 @@ int au_sdev_read_aia(au_sdev_handle_t* ash, int* event, auditinfo_addr_t* aia_p)
 };
 
 au_sdev_handle_t* au_sdev_open(int flags) {
+	// Darling has no /dev/auditsessions and its stub can never enumerate other sessions,
+	// so AU_SDEVF_ALLSESSIONS ("Allow process to monitor all session. (Requires
+	// privilege.)") is refused, as macOS refuses it for a process that may not monitor
+	// them. Returning NULL lets callers take their unavailable path instead of parking a
+	// thread forever in au_sdev_read_aia()'s blocking wait.
+	if (flags & AU_SDEVF_ALLSESSIONS) {
+		errno = EPERM;
+		return NULL;
+	}
+
 	au_sdev_handle_t* ash = malloc(sizeof(au_sdev_handle_t));
 	if (ash == NULL) {
 		// not sure if this is the right error code
